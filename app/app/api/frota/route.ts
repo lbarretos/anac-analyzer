@@ -27,6 +27,7 @@ export async function GET(request: NextRequest) {
     const rows = await sql`
       SELECT sigla_atual, nome_comercial, ano, mes,
              TO_CHAR(periodo, 'YYYY-MM') AS periodo,
+             ask, decolagens,
              ask_por_aeronave, ciclos_por_aeronave, idade_media,
              aeronaves_ativas, load_factor
       FROM v_utilizacao_frota
@@ -37,6 +38,8 @@ export async function GET(request: NextRequest) {
     `;
     const parsed = rows.map((r: Record<string, unknown>) => ({
       ...r,
+      ask:                 r.ask                 != null ? Number(r.ask)                 : null,
+      decolagens:          r.decolagens          != null ? Number(r.decolagens)          : null,
       ask_por_aeronave:    r.ask_por_aeronave    != null ? Number(r.ask_por_aeronave)    : null,
       ciclos_por_aeronave: r.ciclos_por_aeronave != null ? Number(r.ciclos_por_aeronave) : null,
       idade_media:         r.idade_media         != null ? Number(r.idade_media)         : null,

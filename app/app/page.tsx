@@ -62,8 +62,8 @@ export default async function HomePage() {
             Utilização de Frota
           </h2>
           <p className="text-sm text-gray-400">
-            ASK por aeronave, ciclos por aeronave e idade média da frota.
-            Compara eficiência operacional entre empresas ao longo do tempo.
+            ASK, decolagens e load factor ao longo do tempo.
+            A utilização por aeronave usa só o snapshot atual do RAB.
           </p>
           <p className="text-xs text-gray-600 mt-4">
             Fontes: Dados Estatísticos × RAB

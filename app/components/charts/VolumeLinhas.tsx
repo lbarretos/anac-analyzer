@@ -4,6 +4,7 @@ import {
   LineChart, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
+import { formatVolumeAxis, type VolumeSeries } from "../../lib/metrics";
 
 const COLORS: Record<string, string> = {
   LATAM:   "#3b82f6",
@@ -21,12 +22,18 @@ interface DataPoint {
 interface Props {
   data: DataPoint[];
   empresas: string[];
+  series?: VolumeSeries;
+  yLabel?: string;
   loading?: boolean;
 }
 
-const fmt = (v: number) => `${(v / 1e9).toFixed(1)} Bi`;
-
-export default function VolumeLinhas({ data, empresas, loading }: Props) {
+export default function VolumeLinhas({
+  data,
+  empresas,
+  series = "ask",
+  yLabel = "ASK (seat-km)",
+  loading,
+}: Props) {
   if (loading) {
     return (
       <div className="h-72 rounded-lg border border-gray-800 bg-gray-900 animate-pulse flex items-center justify-center">
@@ -50,13 +57,13 @@ export default function VolumeLinhas({ data, empresas, loading }: Props) {
           <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
           <XAxis dataKey="periodo" tick={{ fontSize: 11, fill: "#6b7280" }} />
           <YAxis
-            tickFormatter={fmt}
+            tickFormatter={(v: number) => formatVolumeAxis(series, v)}
             tick={{ fontSize: 11, fill: "#6b7280" }}
-            label={{ value: "ASK (seat-km)", angle: -90, position: "insideLeft", fill: "#4b5563", fontSize: 11 }}
+            label={{ value: yLabel, angle: -90, position: "insideLeft", fill: "#4b5563", fontSize: 11 }}
           />
           <Tooltip
             contentStyle={{ backgroundColor: "#111827", border: "1px solid #374151", borderRadius: 6 }}
-            formatter={(v: number) => [fmt(v), ""]}
+            formatter={(v: number) => [formatVolumeAxis(series, v), ""]}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
           {empresas.map(emp => (

@@ -97,6 +97,8 @@ def run(full: bool = False) -> None:
     # ── 4. Transform + Load: RAB ─────────────────────────
     print("\n[4/4] RAB...")
     try:
+        if not paths.get("rab"):
+            raise RuntimeError("download do RAB não disponível")
         snapshot = date.today().replace(day=1)
         df_rab = transform_rab(str(paths["rab"]), snapshot_date=snapshot)
         upsert_table(df_rab, "stg_rab")

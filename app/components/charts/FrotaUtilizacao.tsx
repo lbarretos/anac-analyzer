@@ -39,15 +39,14 @@ export default function FrotaUtilizacao({ data, empresas, metrica, yLabel, loadi
     return (
       <div className="h-72 rounded-lg border border-gray-800 bg-gray-900 flex flex-col items-center justify-center gap-2">
         <span className="text-gray-600 text-sm">Sem dados para o período selecionado</span>
-        <span className="text-gray-700 text-xs">Tente ampliar o intervalo ou verificar se há dados de frota (RAB) carregados</span>
+        <span className="text-gray-700 text-xs">Tente ampliar o intervalo ou selecionar outras empresas</span>
       </div>
     );
   }
 
   const formatY = (v: number) => {
-    if (metrica === "idade_media") return `${v.toFixed(1)} a`;
-    if (metrica === "ciclos_por_aeronave") return v.toFixed(1);
-    if (metrica === "ask_por_aeronave") return `${(v / 1_000_000).toFixed(0)} M`;
+    if (metrica === "load_factor") return `${(v * 100).toFixed(1)}%`;
+    if (metrica === "ask") return `${(v / 1e9).toFixed(1)} Bi`;
     return v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
   };
 

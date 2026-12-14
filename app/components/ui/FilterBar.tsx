@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback } from "react";
+import { frotaSeriesMetric } from "../../lib/metrics";
 
 export const EMPRESAS = [
   { value: "LATAM",  label: "LATAM" },
@@ -26,8 +27,10 @@ export default function FilterBar({ mode, empresasOpcoes }: FilterBarProps) {
   const selectedEmpresas = params.get("empresas")?.split(",").filter(Boolean) ?? ["LATAM", "GOL", "AZUL"];
   const anoInicio = Number(params.get("anoInicio") ?? ANO_MAX - 4);
   const anoFim    = Number(params.get("anoFim")    ?? ANO_MAX);
-  const defaultMetrica = mode === "yield" ? "yield_nominal" : mode === "volume" ? "ask_total" : "ask_por_aeronave";
-  const metrica   = params.get("metrica") ?? defaultMetrica;
+  const defaultMetrica = mode === "yield" ? "yield_nominal" : mode === "volume" ? "ask_total" : "ask";
+  const metrica   = mode === "frota"
+    ? frotaSeriesMetric(params.get("metrica"))
+    : (params.get("metrica") ?? defaultMetrica);
 
   const update = useCallback((key: string, value: string) => {
     const next = new URLSearchParams(params.toString());
@@ -49,9 +52,9 @@ export default function FilterBar({ mode, empresasOpcoes }: FilterBarProps) {
     { value: "load_factor",   label: "Load Factor (%)" },
   ];
   const frotaMetricas = [
-    { value: "ask_por_aeronave",    label: "ASK/Aeronave" },
-    { value: "ciclos_por_aeronave", label: "Ciclos/Aeronave" },
-    { value: "idade_media",         label: "Idade Média (anos)" },
+    { value: "ask",          label: "ASK (seat-km)" },
+    { value: "decolagens",   label: "Decolagens" },
+    { value: "load_factor",  label: "Load Factor (%)" },
   ];
   const volumeMetricas = [
     { value: "ask_total",          label: "ASK Total (seat-km)" },

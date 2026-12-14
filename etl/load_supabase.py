@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from datetime import date, datetime
 from urllib.parse import urlparse
 import psycopg2
 import psycopg2.extras
@@ -112,6 +113,13 @@ def upsert_table(df: pd.DataFrame, table: str, chunk_size: int = 500) -> int:
                     # converter numpy/pandas types para python types nativos para serialização JSON
                     if hasattr(val, "item"):
                         val = val.item()
+                    if isinstance(val, datetime):
+                        val = val.isoformat()
+                    elif isinstance(val, date):
+                        val = val.isoformat()
+                    # Float inteiro (NaN promove a coluna) quebra colunas INTEGER no Neon HTTP.
+                    if isinstance(val, float) and val.is_integer():
+                        val = int(val)
                     params.append(val)
                     param_idx += 1
                 placeholders.append("(" + ", ".join(row_ph) + ")")

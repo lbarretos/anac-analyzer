@@ -6,6 +6,7 @@ import FilterBar from "../../components/ui/FilterBar";
 import MetricCard from "../../components/ui/MetricCard";
 import YieldTimeSeries from "../../components/charts/YieldTimeSeries";
 import LoadFactorScatter from "../../components/charts/LoadFactorScatter";
+import { priorYearPeriod, yieldHeadline, yoyPercent, type YieldMetric } from "../../lib/metrics";
 
 interface YieldRow {
   sigla_atual: string;
@@ -29,7 +30,7 @@ function YieldContent() {
   const empresas   = params.get("empresas")?.split(",").filter(Boolean) ?? ["LATAM", "GOL", "AZUL"];
   const anoInicio  = Number(params.get("anoInicio") ?? new Date().getFullYear() - 4);
   const anoFim     = Number(params.get("anoFim")    ?? new Date().getFullYear());
-  const metrica    = (params.get("metrica") ?? "yield_nominal") as "yield_nominal" | "prask" | "load_factor";
+  const metrica    = (params.get("metrica") ?? "yield_nominal") as YieldMetric;
 
   const [rows, setRows]     = useState<YieldRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,16 +103,33 @@ function YieldContent() {
       )}
 
       {/* MetricCards: último trimestre por empresa */}
+      <div className="mb-4 p-3 rounded-lg border border-yellow-900/40 bg-yellow-950/20 text-xs text-yellow-600">
+        Yield e PRASK são nominais, sem ajuste pelo IPCA. O valor é um proxy: tarifa amostral da ANAC vezes passageiros, não a receita contábil da companhia.
+      </div>
+
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        {empresas.map(emp => (
-          <MetricCard
-            key={emp}
-            label={`${emp} — ${metricsLabel[metrica]}`}
-            value={latest[emp]?.[metrica] ?? null}
-            unit={metrica === "load_factor" ? "%" : "R$"}
-            loading={loading}
-          />
-        ))}
+        {empresas.map(emp => {
+          const row = latest[emp];
+          const prev = row
+            ? rows.find(r =>
+                r.sigla_atual === emp &&
+                periodoLabel(r.ano, r.trimestre) === priorYearPeriod(periodoLabel(row.ano, row.trimestre))
+              )
+            : undefined;
+          const headline = yieldHeadline(metrica, row?.[metrica] ?? null);
+          const delta = yoyPercent(row?.[metrica] ?? null, prev?.[metrica] ?? null);
+          return (
+            <MetricCard
+              key={emp}
+              label={`${emp} — ${metricsLabel[metrica]}`}
+              value={headline.value}
+              unit={headline.unit}
+              delta={delta ?? undefined}
+              deltaLabel="vs ano anterior"
+              loading={loading}
+            />
+          );
+        })}
         <MetricCard
           label="Período mais recente"
           value={Object.values(latest)[0]
@@ -152,7 +170,7 @@ function YieldContent() {
 
       {rows.length === 0 && !loading && !error && (
         <p className="text-center text-gray-600 text-sm mt-8">
-          Nenhuma dado encontrado. Verifique se o ETL foi executado e as views materializadas estão populadas.
+          Nenhum dado encontrado. Verifique se o ETL foi executado e as views materializadas estão populadas.
         </p>
       )}
     </div>

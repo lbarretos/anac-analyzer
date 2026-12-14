@@ -36,7 +36,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_v_operacional_mensal_pk
 -- Yield e PRASK por empresa — granularidade TRIMESTRAL
 -- (tarifas ANAC são trimestrais; yield mensal seria metodologicamente incorreto)
 -- ────────────────────────────────────────────
-CREATE MATERIALIZED VIEW IF NOT EXISTS v_yield_trimestral AS
+DROP MATERIALIZED VIEW IF EXISTS v_yield_trimestral;
+
+CREATE MATERIALIZED VIEW v_yield_trimestral AS
 SELECT
     o.sigla_atual,
     o.nome_comercial,
@@ -45,7 +47,10 @@ SELECT
     SUM(o.pax_pagos)                            AS pax_pagos,
     SUM(o.rpk)                                  AS rpk,
     SUM(o.ask)                                  AS ask,
-    AVG(o.load_factor)                          AS load_factor,
+    CASE WHEN SUM(o.ask) > 0
+        THEN SUM(o.rpk) / SUM(o.ask)
+        ELSE NULL
+    END AS load_factor,                          -- RPK/ASK do trimestre, não média dos meses
     SUM(o.decolagens)                           AS decolagens,
     t.receita_proxy,
     t.pax_tarifas,

@@ -7,6 +7,13 @@ import MetricCard from "../../components/ui/MetricCard";
 import VolumeLinhas from "../../components/charts/VolumeLinhas";
 import VolumeEmpresa from "../../components/charts/VolumeEmpresa";
 import VolumeSetor from "../../components/charts/VolumeSetor";
+import {
+  priorYearPeriod,
+  shareOfSector,
+  volumeCompanyField,
+  volumeHeadline,
+  yoyPercent,
+} from "../../lib/metrics";
 
 interface VolumeRow {
   sigla_atual: string;
@@ -97,9 +104,21 @@ function VolumeContent() {
   const handleNaturezaChange = (newNatureza: string) => {
     const next = new URLSearchParams(params.toString());
     next.set("natureza", newNatureza);
-    next.set("empresas", "LATAM,GOL,AZUL");
     router.push(`?${next.toString()}`, { scroll: false });
   };
+
+  useEffect(() => {
+    if (loading || empresasDisponiveis.length === 0) return;
+    const available = new Set(empresasDisponiveis.map(e => e.value));
+    const kept = empresas.filter(e => available.has(e));
+    if (kept.length === empresas.length) return;
+    const nextEmpresas = kept.length > 0
+      ? kept
+      : empresasDisponiveis.slice(0, 3).map(e => e.value);
+    const next = new URLSearchParams(params.toString());
+    next.set("empresas", nextEmpresas.join(","));
+    router.replace(`?${next.toString()}`, { scroll: false });
+  }, [empresasDisponiveis, loading, empresas.join(","), params, router]);
 
   // Pivot byEmpresa → time series for VolumeLinhas
   const allPeriodos = useMemo(
@@ -107,16 +126,31 @@ function VolumeContent() {
     [byEmpresa]
   );
 
+  const field = volumeCompanyField(metrica);
+
   const timeSeriesData = useMemo(() =>
     allPeriodos.map(p => {
       const entry: { periodo: string; [key: string]: string | number | null } = { periodo: p };
       empresas.forEach(emp => {
         const row = byEmpresa.find(r => r.sigla_atual === emp && r.periodo === p);
-        entry[emp] = row?.ask ?? null;
+        entry[emp] = row?.[field] ?? null;
       });
       return entry;
     }),
-    [allPeriodos, byEmpresa, empresas.join(",")]
+    [allPeriodos, byEmpresa, empresas.join(","), field]
+  );
+
+  const shareData = useMemo(() =>
+    allPeriodos.map(p => {
+      const entry: { periodo: string; [key: string]: string | number | null } = { periodo: p };
+      const sector = setor.find(s => s.periodo === p);
+      empresas.forEach(emp => {
+        const row = byEmpresa.find(r => r.sigla_atual === emp && r.periodo === p);
+        entry[emp] = shareOfSector(row?.ask ?? null, sector?.ask_total ?? null);
+      });
+      return entry;
+    }),
+    [allPeriodos, byEmpresa, setor, empresas.join(",")]
   );
 
   // Single empresa series with Y/Y growth
@@ -128,14 +162,12 @@ function VolumeContent() {
       const [y, m] = row.periodo.split("-").map(Number);
       const prevPeriod = `${y - 1}-${String(m).padStart(2, "0")}`;
       const prev = rows.find(r => r.periodo === prevPeriod);
-      const curr = row.ask;
-      const prevVal = prev?.ask ?? null;
-      const yoy = (curr != null && prevVal != null && prevVal !== 0)
-        ? ((curr - prevVal) / prevVal) * 100
-        : null;
+      const curr = row[field];
+      const prevVal = prev?.[field] ?? null;
+      const yoy = yoyPercent(curr, prevVal);
       return { periodo: row.periodo, value: curr, yoy };
     });
-  }, [byEmpresa, empresaSingle]);
+  }, [byEmpresa, empresaSingle, field]);
 
   // Latest entry per empresa for KPI cards
   const latest = useMemo(() =>
@@ -150,7 +182,23 @@ function VolumeContent() {
   );
 
   const latestSetor = setor[setor.length - 1];
-  const formatAsk = (v: number | null) => v != null ? Math.round(v / 1e9) : null;
+  const prevSetor = latestSetor
+    ? setor.find(s => s.periodo === priorYearPeriod(latestSetor.periodo))
+    : undefined;
+  const sectorHeadline = volumeHeadline(metrica, latestSetor?.[metrica] ?? null);
+  const sectorDelta = yoyPercent(latestSetor?.[metrica] ?? null, prevSetor?.[metrica] ?? null);
+
+  const seriesLabel: Record<typeof field, string> = {
+    ask: "ASK (seat-km)",
+    pax_pagos: "Passageiros pagos",
+    load_factor: "Load factor",
+  };
+  const kpiLabel: Record<typeof metrica, string> = {
+    ask_total: "ASK",
+    pax_total: "Passageiros",
+    load_factor_setor: "Load factor",
+  };
+  const mercado = natureza === "INTERNACIONAL" ? "internacional" : "doméstica";
 
   // Empresa options for FilterBar: use dynamic list once loaded, fallback to selected
   const empresasOpcoes: EmpresaOption[] = empresasDisponiveis.length > 0
@@ -162,7 +210,7 @@ function VolumeContent() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-white">A2 — Volume Mensal</h1>
         <p className="text-sm text-gray-500 mt-1">
-          Aviação doméstica · ASK, passageiros e load factor · Granularidade mensal
+          Aviação {mercado} · ASK, passageiros e load factor · Granularidade mensal
         </p>
       </div>
 
@@ -194,17 +242,31 @@ function VolumeContent() {
 
       {/* KPI cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
-        {empresas.map(emp => (
-          <MetricCard
-            key={emp}
-            label={`${emp} — ASK (Bi seat-km)`}
-            value={formatAsk(latest[emp]?.ask ?? null)}
-            loading={loading}
-          />
-        ))}
+        {empresas.map(emp => {
+          const row = latest[emp];
+          const prev = row
+            ? byEmpresa.find(r => r.sigla_atual === emp && r.periodo === priorYearPeriod(row.periodo))
+            : undefined;
+          const headline = volumeHeadline(metrica, row?.[field] ?? null);
+          const delta = yoyPercent(row?.[field] ?? null, prev?.[field] ?? null);
+          return (
+            <MetricCard
+              key={emp}
+              label={`${emp} — ${kpiLabel[metrica]}`}
+              value={headline.value}
+              unit={headline.unit}
+              delta={delta ?? undefined}
+              deltaLabel="vs ano anterior"
+              loading={loading}
+            />
+          );
+        })}
         <MetricCard
-          label="ASK Setorial (Bi seat-km)"
-          value={formatAsk(latestSetor?.ask_total ?? null)}
+          label={`Setor — ${kpiLabel[metrica]}`}
+          value={sectorHeadline.value}
+          unit={sectorHeadline.unit}
+          delta={sectorDelta ?? undefined}
+          deltaLabel="vs ano anterior"
           loading={loading}
         />
       </div>
@@ -212,11 +274,26 @@ function VolumeContent() {
       {/* ASK por empresa — visão comparativa */}
       <div className="mb-8">
         <h2 className="text-sm font-semibold text-gray-400 mb-3">
-          ASK por empresa (seat-km) — {anoInicio} a {anoFim}
+          {seriesLabel[field]} por empresa — {anoInicio} a {anoFim}
         </h2>
         <VolumeLinhas
           data={timeSeriesData}
           empresas={empresas}
+          series={field}
+          yLabel={seriesLabel[field]}
+          loading={loading}
+        />
+      </div>
+
+      <div className="mb-8">
+        <h2 className="text-sm font-semibold text-gray-400 mb-3">
+          Participação no ASK setorial — {anoInicio} a {anoFim}
+        </h2>
+        <VolumeLinhas
+          data={shareData}
+          empresas={empresas}
+          series="share"
+          yLabel="Participação no ASK"
           loading={loading}
         />
       </div>
@@ -225,7 +302,7 @@ function VolumeContent() {
       <div className="mb-8">
         <div className="flex items-center gap-3 mb-3">
           <h2 className="text-sm font-semibold text-gray-400">
-            ASK + crescimento Y/Y —
+            {seriesLabel[field]} + crescimento Y/Y —
           </h2>
           <select
             value={empresaSingle}
@@ -240,6 +317,8 @@ function VolumeContent() {
         <VolumeEmpresa
           data={empresaSingleData}
           empresa={empresaSingle}
+          series={field}
+          yLabel={seriesLabel[field]}
           loading={loading}
         />
       </div>

@@ -79,11 +79,6 @@ export default function YieldTimeSeries({ data, empresas, metrica, yLabel, loadi
           ))}
         </LineChart>
       </ResponsiveContainer>
-      {metrica !== "load_factor" && (
-        <p className="text-xs text-gray-700 mt-1">
-          * Valores nominais (sem IPCA). Yield = proxy baseado em tarifa amostral ANAC.
-        </p>
-      )}
     </div>
   );
 }

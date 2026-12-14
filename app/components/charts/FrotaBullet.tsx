@@ -44,15 +44,15 @@ export default function FrotaBullet({ data, metrica, loading }: Props) {
   }
 
   const formatV = (v: number) => {
-    if (metrica === "idade_media") return `${v.toFixed(1)}a`;
-    if (metrica === "ciclos_por_aeronave") return v.toFixed(1);
+    if (metrica === "load_factor") return `${(v * 100).toFixed(1)}%`;
+    if (metrica === "ask") return `${(v / 1e9).toFixed(1)} Bi`;
     return v.toLocaleString("pt-BR", { maximumFractionDigits: 0 });
   };
 
   return (
     <div>
       <p className="text-xs text-gray-600 mb-2">
-        Barra = valor mais recente · Linha = média histórica
+        Barra = mês mais recente · Linha = média do período selecionado
       </p>
       <div className="h-48">
         <ResponsiveContainer width="100%" height="100%">

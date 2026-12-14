@@ -128,4 +128,3 @@ def transform(path: str) -> pd.DataFrame:
         return pd.DataFrame(columns=OUTPUT_COLS)
     combined = pd.concat(chunks, ignore_index=True)
     return aggregate_stats(combined)
-

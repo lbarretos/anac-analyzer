@@ -4,6 +4,7 @@ import {
   ComposedChart, Area, Line, XAxis, YAxis, CartesianGrid,
   Tooltip, Legend, ResponsiveContainer,
 } from "recharts";
+import { formatVolumeAxis, type VolumeSeries } from "../../lib/metrics";
 
 interface DataPoint {
   periodo: string;
@@ -14,12 +15,20 @@ interface DataPoint {
 interface Props {
   data: DataPoint[];
   empresa: string;
+  series?: Exclude<VolumeSeries, "share">;
+  yLabel?: string;
   loading?: boolean;
 }
 
 const formatYoy = (v: number) => `${v >= 0 ? "+" : ""}${v.toFixed(1)}%`;
 
-export default function VolumeEmpresa({ data, empresa, loading }: Props) {
+export default function VolumeEmpresa({
+  data,
+  empresa,
+  series = "ask",
+  yLabel = "ASK (seat-km)",
+  loading,
+}: Props) {
   if (loading) {
     return (
       <div className="h-72 rounded-lg border border-gray-800 bg-gray-900 animate-pulse flex items-center justify-center">
@@ -50,9 +59,9 @@ export default function VolumeEmpresa({ data, empresa, loading }: Props) {
           <XAxis dataKey="periodo" tick={{ fontSize: 11, fill: "#6b7280" }} />
           <YAxis
             yAxisId="left"
-            tickFormatter={(v: number) => `${(v / 1e9).toFixed(1)} Bi`}
+            tickFormatter={(v: number) => formatVolumeAxis(series, v)}
             tick={{ fontSize: 11, fill: "#6b7280" }}
-            label={{ value: "ASK (seat-km)", angle: -90, position: "insideLeft", fill: "#4b5563", fontSize: 11 }}
+            label={{ value: yLabel, angle: -90, position: "insideLeft", fill: "#4b5563", fontSize: 11 }}
           />
           <YAxis
             yAxisId="right"
@@ -65,7 +74,7 @@ export default function VolumeEmpresa({ data, empresa, loading }: Props) {
             contentStyle={{ backgroundColor: "#111827", border: "1px solid #374151", borderRadius: 6 }}
             formatter={(v: number, name: string) => {
               if (name === "Cresc. Y/Y") return [formatYoy(v), name];
-              return [`${(v / 1e9).toFixed(2)} Bi seat-km`, empresa];
+              return [formatVolumeAxis(series, v), empresa];
             }}
           />
           <Legend wrapperStyle={{ fontSize: 12 }} />
